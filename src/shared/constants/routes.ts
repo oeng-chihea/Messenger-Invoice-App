@@ -4,5 +4,6 @@ export const ROUTES = {
   },
   TABS: {
     HOME: '/',
+    PRODUCTS: '/products',
   },
 } as const;

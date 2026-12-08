@@ -9,7 +9,7 @@ export default function HomeScreen() {
   const { user, signOut } = useAuth();
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
+    <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: theme.background }]}>
       <View style={styles.container}>
         <Text style={[styles.title, { color: theme.text }]}>
           Welcome, {user?.displayName || user?.username}
