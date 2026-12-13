@@ -21,14 +21,14 @@ interface ProductCardProps {
   product: PosProduct;
   selected?: boolean;
   onToggle?: (product: PosProduct) => void;
-  onDelete?: (product: PosProduct) => void;
+  onMore?: (product: PosProduct) => void;
 }
 
 export const ProductCard = memo(function ProductCard({
   product,
   selected = false,
   onToggle,
-  onDelete,
+  onMore,
 }: ProductCardProps) {
   const theme = useTheme();
 
@@ -51,19 +51,19 @@ export const ProductCard = memo(function ProductCard({
           opacity: isOutOfStock ? 0.55 : 1,
         },
       ]}>
-      {onDelete ? (
+      {onMore ? (
         <Pressable
-          accessibilityLabel={`Delete ${product.name}`}
+          accessibilityLabel={`More actions for ${product.name}`}
           hitSlop={8}
           onPress={(e) => {
             e.stopPropagation();
-            onDelete(product);
+            onMore(product);
           }}
-          style={styles.deleteBtn}>
+          style={[styles.moreBtn, { backgroundColor: theme.background }]}>
           <SymbolView
-            name={{ ios: 'trash', android: 'delete', web: 'delete' }}
-            size={18}
-            tintColor="#DC2626"
+            name={{ ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' }}
+            size={16}
+            tintColor={theme.text}
           />
         </Pressable>
       ) : null}
@@ -139,17 +139,21 @@ const styles = StyleSheet.create({
     gap: 6,
     position: 'relative',
   },
-  deleteBtn: {
+  moreBtn: {
     position: 'absolute',
     top: 8,
     left: 8,
     width: 30,
     height: 30,
-    borderRadius: 14,
-    backgroundColor: 'rgba(220, 38, 38, 0.1)',
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    elevation: 2,
   },
   checkBadge: {
     position: 'absolute',

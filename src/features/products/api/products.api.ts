@@ -1,5 +1,9 @@
 import { apiFetch } from '@/shared/api/client';
-import type { CreateProductInput, PosProduct } from '@/shared/types/product.types';
+import type {
+  CreateProductInput,
+  PosProduct,
+  UpdateProductInput,
+} from '@/shared/types/product.types';
 
 interface PosProductsResponse {
   success: boolean;
@@ -7,6 +11,11 @@ interface PosProductsResponse {
 }
 
 interface CreateProductResponse {
+  success: boolean;
+  data: PosProduct;
+}
+
+interface UpdateProductResponse {
   success: boolean;
   data: PosProduct;
 }
@@ -24,6 +33,14 @@ export function fetchPosProducts() {
 // Create a new product via POS API
 export function createPosProduct(payload: CreateProductInput) {
   return apiFetch<CreateProductResponse>('/api/pos/products/create', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+// Update a product by ID
+export function updatePosProduct(id: number, payload: UpdateProductInput) {
+  return apiFetch<UpdateProductResponse>(`/api/pos/products/${id}/update`, {
     method: 'POST',
     body: JSON.stringify(payload),
   });

@@ -1,4 +1,10 @@
-import { useEffect, useState } from 'react';
+import { createPosProduct, updatePosProduct } from '@/features/products/api/products.api';
+import { Spacing } from '@/shared/constants/theme';
+import { useTheme } from '@/shared/hooks/use-theme';
+import type { PosProduct } from '@/shared/types/product.types';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -11,17 +17,14 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { createPosProduct } from '@/features/products/api/products.api';
-import { Spacing } from '@/shared/constants/theme';
-import { useTheme } from '@/shared/hooks/use-theme';
 
 interface CreateProductSheetProps {
   visible: boolean;
+  product?: PosProduct | null;
   onClose: () => void;
-  onCreated: () => void;
+  onCreated?: () => void;
+  onUpdated?: (product: PosProduct) => void;
 }
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
@@ -37,15 +40,36 @@ const INITIAL_FORM = {
 
 export function CreateProductSheet({
   visible,
+  product,
   onClose,
   onCreated,
+  onUpdated,
 }: CreateProductSheetProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const isEditMode = Boolean(product);
   const [form, setForm] = useState(INITIAL_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [androidKeyboardHeight, setAndroidKeyboardHeight] = useState(0);
+  const priceInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    if (product) {
+      setForm({
+        name: product.name ?? '',
+        name_kh: product.name_kh ?? '',
+        barcode: product.barcode ?? '',
+        price: String(product.price ?? ''),
+        stock_quantity: String(product.stock_quantity ?? 0),
+        image_url: product.image_url ?? '',
+      });
+    } else {
+      setForm(INITIAL_FORM);
+    }
+    setError(null);
+  }, [visible, product]);
 
   useEffect(() => {
     if (Platform.OS !== 'android') return;
@@ -129,23 +153,36 @@ export function CreateProductSheet({
     setError(null);
 
     try {
-      await createPosProduct({
+      const payload = {
         name,
         name_kh: form.name_kh.trim(),
         barcode: form.barcode.trim(),
         price,
         image_url: form.image_url,
         stock_quantity: Math.trunc(stock),
-        description: '',
-        discount_percent: 0,
-        is_available: true,
-      });
+        description: product?.description ?? '',
+        discount_percent: Number(product?.discount_percent) || 0,
+        is_available: product?.is_available ?? true,
+      };
+
+      if (product) {
+        const res = await updatePosProduct(product.id, payload);
+        onUpdated?.(res.data);
+      } else {
+        await createPosProduct(payload);
+        onCreated?.();
+      }
 
       setForm(INITIAL_FORM);
-      onCreated();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create product');
+      setError(
+        err instanceof Error
+          ? err.message
+          : product
+            ? 'Failed to update product'
+            : 'Failed to create product'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -170,7 +207,9 @@ export function CreateProductSheet({
             },
           ]}>
           <View style={styles.handle} />
-          <Text style={[styles.title, { color: theme.text }]}>Add Product</Text>
+          <Text style={[styles.title, { color: theme.text }]}>
+            {isEditMode ? 'Edit Product' : 'Add Product'}
+          </Text>
 
           <ScrollView
             showsVerticalScrollIndicator={false}
@@ -219,14 +258,20 @@ export function CreateProductSheet({
 
             <View style={styles.field}>
               <Text style={[styles.label, { color: theme.textSecondary }]}>Price</Text>
-              <TextInput
-                value={form.price}
-                onChangeText={(v) => updateField('price', v)}
-                placeholder="0.00"
-                placeholderTextColor="#9CA3AF"
-                keyboardType="decimal-pad"
-                style={inputStyle}
-              />
+              <Pressable
+                onPress={() => priceInputRef.current?.focus()}
+                style={[styles.priceInputWrap, { backgroundColor: theme.background }]}>
+                <TextInput
+                  ref={priceInputRef}
+                  value={form.price}
+                  onChangeText={(v) => updateField('price', v.replace(/\D/g, ''))}
+                  placeholder="0"
+                  placeholderTextColor="#9CA3AF"
+                  keyboardType="number-pad"
+                  style={[styles.priceInput, { color: theme.text }]}
+                />
+                <Text style={[styles.currencySymbol, { color: theme.textSecondary }]}>៛</Text>
+              </Pressable>
             </View>
 
             <View style={styles.field}>
@@ -293,7 +338,9 @@ export function CreateProductSheet({
               {submitting ? (
                 <ActivityIndicator size="small" color={theme.background} />
               ) : (
-                <Text style={[styles.saveText, { color: theme.background }]}>Save</Text>
+                <Text style={[styles.saveText, { color: theme.background }]}>
+                  {isEditMode ? 'Update' : 'Save'}
+                </Text>
               )}
             </Pressable>
           </View>
@@ -354,6 +401,30 @@ const styles = StyleSheet.create({
     borderColor: '#E5E7EB',
     paddingHorizontal: 14,
     fontSize: 15,
+  },
+  priceInputWrap: {
+    height: 44,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  priceInput: {
+    flexShrink: 1,
+    height: '100%',
+    padding: 2,
+    fontSize: 15,
+  },
+  currencySymbol: {
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
+    includeFontPadding: false,
+    textAlignVertical: 'center',
+    transform: [{ translateY: 5 }],
   },
   uploadBox: {
     height: 120,

@@ -1,4 +1,4 @@
-import { Fragment, memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { LayoutChangeEvent, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { type BottomTabBarProps } from 'expo-router/js-tabs';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
@@ -25,6 +25,10 @@ const TAB_ICONS: Record<string, TabIconConfig> = {
   products: {
     active: { ios: 'shippingbox.fill', android: 'inventory_2', web: 'inventory_2' },
     inactive: { ios: 'shippingbox', android: 'inventory_2', web: 'inventory_2' },
+  },
+  combos: {
+    active: { ios: 'gift.fill', android: 'redeem', web: 'redeem' },
+    inactive: { ios: 'gift', android: 'redeem', web: 'redeem' },
   },
 };
 
@@ -120,27 +124,43 @@ export function FloatingTabBar({
   const [barWidth, setBarWidth] = useState(0);
   const hasInitialized = useRef(false);
 
+
+ // navigation tab
   const tabCount = state.routes.length;
-  const midIndex = Math.floor(tabCount / 2);
-  const tabWidth =
-    tabCount > 0 ? Math.max(barWidth - PILL_INSET * 2 - CENTER_SLOT_WIDTH, 0) / tabCount : 0;
+  const midIndex = Math.ceil(tabCount / 2);
+  const leftRoutes = state.routes.slice(0, midIndex);
+  const rightRoutes = state.routes.slice(midIndex);
+//end
+
+  const sideWidth =
+    tabCount > 0 ? Math.max(barWidth - PILL_INSET * 2 - CENTER_SLOT_WIDTH, 0) / 2 : 0;
+  const leftTabWidth = leftRoutes.length > 0 ? sideWidth / leftRoutes.length : 0;
+  const rightTabWidth = rightRoutes.length > 0 ? sideWidth / rightRoutes.length : 0;
 
   const translateX = useSharedValue(0);
+  const pillWidth = useSharedValue(0);
 
   useEffect(() => {
-    if (tabWidth <= 0) return;
+    if (sideWidth <= 0) return;
 
-    const targetX =
-      state.index * tabWidth + (state.index >= midIndex ? CENTER_SLOT_WIDTH : 0);
+    const isRight = state.index >= midIndex;
+    const targetWidth = isRight ? rightTabWidth : leftTabWidth;
+    const targetX = isRight
+      ? sideWidth + CENTER_SLOT_WIDTH + (state.index - midIndex) * rightTabWidth
+      : state.index * leftTabWidth;
+
     if (!hasInitialized.current) {
       translateX.value = targetX;
+      pillWidth.value = targetWidth;
       hasInitialized.current = true;
     } else {
       translateX.value = withSpring(targetX, SPRING_CONFIG);
+      pillWidth.value = withSpring(targetWidth, SPRING_CONFIG);
     }
-  }, [state.index, tabWidth, midIndex, translateX]);
+  }, [state.index, sideWidth, leftTabWidth, rightTabWidth, midIndex, translateX, pillWidth]);
 
   const pillStyle = useAnimatedStyle(() => ({
+    width: pillWidth.value,
     transform: [{ translateX: translateX.value }],
   }));
 
@@ -149,6 +169,41 @@ export function FloatingTabBar({
     if (nextWidth !== barWidth) {
       setBarWidth(nextWidth);
     }
+  };
+
+  const renderTab = (route: (typeof state.routes)[number], index: number) => {
+    const { options } = descriptors[route.key];
+    const label =
+      typeof options.tabBarLabel === 'string'
+        ? options.tabBarLabel
+        : options.title ?? route.name;
+    const isFocused = state.index === index;
+
+    const handlePress = () => {
+      const event = emitter.emit({
+        type: 'tabPress',
+        target: route.key,
+        canPreventDefault: true,
+      });
+      if (!isFocused && !event.defaultPrevented) {
+        navigateToTab(route.key);
+      }
+    };
+
+    const handleLongPress = () => {
+      emitter.emit({ type: 'tabLongPress', target: route.key });
+    };
+
+    return (
+      <TabItem
+        key={route.key}
+        routeName={route.name}
+        label={label}
+        isFocused={isFocused}
+        onPress={handlePress}
+        onLongPress={handleLongPress}
+      />
+    );
   };
 
   return (
@@ -164,69 +219,39 @@ export function FloatingTabBar({
             borderColor: theme.backgroundElement,
           },
         ]}>
-        {tabWidth > 0 && (
+        {sideWidth > 0 && (
           <Animated.View
             pointerEvents="none"
             style={[
               styles.activePill,
-              { width: tabWidth, backgroundColor: theme.backgroundElement },
+              { backgroundColor: theme.backgroundElement },
               pillStyle,
             ]}
           />
         )}
 
-        {state.routes.map((route, index) => {
-          const { options } = descriptors[route.key];
-          const label =
-            typeof options.tabBarLabel === 'string'
-              ? options.tabBarLabel
-              : options.title ?? route.name;
-          const isFocused = state.index === index;
+        <View style={styles.tabGroup}>
+          {leftRoutes.map((route, i) => renderTab(route, i))}
+        </View>
 
-          const handlePress = () => {
-            const event = emitter.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (!isFocused && !event.defaultPrevented) {
-              navigateToTab(route.key);
-            }
-          };
+        <View style={styles.centerSlot}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add Product"
+            onPress={onCenterAction}
+            style={[styles.centerBtn, { backgroundColor: theme.text }]}>
+            <SymbolView
+              name={{ ios: 'plus', android: 'add', web: 'add' }}
+              size={22}
+              tintColor={theme.background}
+              weight="bold"
+            />
+          </Pressable>
+        </View>
 
-          const handleLongPress = () => {
-            emitter.emit({ type: 'tabLongPress', target: route.key });
-          };
-
-          return (
-            <Fragment key={route.key}>
-              {index === midIndex ? (
-                <View style={styles.centerSlot}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Add Product"
-                    onPress={onCenterAction}
-                    style={[styles.centerBtn, { backgroundColor: theme.text }]}>
-                    <SymbolView
-                      name={{ ios: 'plus', android: 'add', web: 'add' }}
-                      size={22}
-                      tintColor={theme.background}
-                      weight="bold"
-                    />
-                  </Pressable>
-                </View>
-              ) : null}
-
-              <TabItem
-                routeName={route.name}
-                label={label}
-                isFocused={isFocused}
-                onPress={handlePress}
-                onLongPress={handleLongPress}
-              />
-            </Fragment>
-          );
-        })}
+        <View style={styles.tabGroup}>
+          {rightRoutes.map((route, i) => renderTab(route, midIndex + i))}
+        </View>
       </View>
     </View>
   );
@@ -271,6 +296,12 @@ const styles = StyleSheet.create({
     top: PILL_INSET,
     bottom: PILL_INSET,
     borderRadius: 18,
+  },
+  tabGroup: {
+    flex: 1,
+    height: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   centerSlot: {
     width: CENTER_SLOT_WIDTH,

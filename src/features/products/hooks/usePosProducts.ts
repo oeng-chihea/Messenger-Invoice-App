@@ -61,6 +61,16 @@ export function usePosProducts() {
     });
   }, [products, search]);
 
+  const updateProduct = useCallback((updated: PosProduct) => {
+    setProducts((prev) =>
+      prev.map((item) =>
+        item.id === updated.id
+          ? { ...updated, back_store_quantity: item.back_store_quantity }
+          : item
+      )
+    );
+  }, []);
+
   const removeProduct = useCallback((id: number) => {
     setProducts((prev) => prev.filter((item) => item.id !== id));
   }, []);
@@ -75,6 +85,7 @@ export function usePosProducts() {
     error,
     reload: () => load(false),
     refresh: () => load(true),
+    updateProduct,
     removeProduct,
   };
 }

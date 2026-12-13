@@ -24,4 +24,6 @@ export interface CreateProductInput {
   discount_percent?: number;
 }
 
+export type UpdateProductInput = CreateProductInput;
+
 

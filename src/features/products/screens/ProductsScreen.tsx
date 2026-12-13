@@ -24,6 +24,8 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/features/auth';
 import { deletePosProduct } from '@/features/products/api/products.api';
+import { CreateProductSheet } from '@/features/products/components/CreateProductSheet';
+import { ProductActionSheet } from '@/features/products/components/ProductActionSheet';
 import { ProductCard } from '@/features/products/components/ProductCard';
 import { usePosProducts } from '@/features/products/hooks/usePosProducts';
 import { FLOATING_TAB_BAR_HEIGHT } from '@/shared/components/FloatingTabBar';
@@ -39,8 +41,10 @@ export default function ProductsScreen() {
   const listRef = useRef<FlatList<PosProduct>>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [selectedProducts, setSelectedProducts] = useState<PosProduct[]>([]);
+  const [actionProduct, setActionProduct] = useState<PosProduct | null>(null);
+  const [editingProduct, setEditingProduct] = useState<PosProduct | null>(null);
   const scrollTopAnim = useSharedValue(0);
-  const canDelete = hasPermission('add_product');
+  const canManage = hasPermission('add_product');
   const {
     products,
     totalCount,
@@ -51,6 +55,7 @@ export default function ProductsScreen() {
     error,
     reload,
     refresh,
+    updateProduct,
     removeProduct,
   } = usePosProducts();
 
@@ -72,6 +77,28 @@ export default function ProductsScreen() {
     setSelectedProducts([]);
   }, []);
 
+  //edit
+  const handleEdit = useCallback((product: PosProduct) => {
+    setEditingProduct(product);
+  }, []);
+
+  const handleProductUpdated = useCallback(
+    (updated: PosProduct) => {
+      updateProduct(updated);
+      setSelectedProducts((prev) =>
+        prev.map((item) =>
+          item.id === updated.id
+            ? { ...updated, back_store_quantity: item.back_store_quantity }
+            : item
+        )
+      );
+    },
+    [updateProduct]
+  );
+  //end
+
+
+  //delete
   const handleDelete = useCallback(
     (product: PosProduct) => {
       const confirmDelete = async () => {
@@ -96,6 +123,9 @@ export default function ProductsScreen() {
     },
     [removeProduct]
   );
+  //end
+
+  
 
   const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const shouldShow = event.nativeEvent.contentOffset.y > SCROLL_TOP_THRESHOLD;
@@ -187,7 +217,7 @@ export default function ProductsScreen() {
               product={item}
               selected={selectedIds.has(item.id)}
               onToggle={toggleSelect}
-              onDelete={canDelete ? handleDelete : undefined}
+              onMore={canManage ? setActionProduct : undefined}
             />
           )}
           ListEmptyComponent={
@@ -213,6 +243,20 @@ export default function ProductsScreen() {
           <Text style={[styles.scrollTopIcon, { color: theme.text }]}>↑</Text>
         </Pressable>
       </Animated.View>
+
+      <ProductActionSheet
+        product={actionProduct}
+        onClose={() => setActionProduct(null)}
+        onEdit={handleEdit}
+        onDelete={handleDelete}
+      />
+
+      <CreateProductSheet
+        visible={Boolean(editingProduct)}
+        product={editingProduct}
+        onClose={() => setEditingProduct(null)}
+        onUpdated={handleProductUpdated}
+      />
     </SafeAreaView>
   );
 }
