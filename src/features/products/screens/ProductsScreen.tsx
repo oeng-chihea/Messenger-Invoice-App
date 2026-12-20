@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -36,11 +35,17 @@ import {
 } from '@/shared/components/FloatingTabBar';
 import { ROUTES } from '@/shared/constants/routes';
 import { Fonts, Spacing } from '@/shared/constants/theme';
+import { useDialog } from '@/shared/context/DialogContext';
 import { useOrderSelection } from '@/shared/context/OrderSelectionContext';
 import { useTheme } from '@/shared/hooks/use-theme';
 import type { PosProduct } from '@/shared/types/product.types';
 
 const SCROLL_TOP_THRESHOLD = 250;
+
+function formatPrice(value: string | number): string {
+  const n = Number(value) || 0;
+  return `${Math.round(n).toLocaleString()}៛`;
+}
 
 export default function ProductsScreen() {
   const theme = useTheme();
@@ -57,6 +62,7 @@ export default function ProductsScreen() {
   } = useOrderSelection();
   const [actionProduct, setActionProduct] = useState<PosProduct | null>(null);
   const [editingProduct, setEditingProduct] = useState<PosProduct | null>(null);
+  const dialog = useDialog();
   const scrollTopAnim = useSharedValue(0);
   const canManage = hasPermission('add_product');
   const {
@@ -87,36 +93,44 @@ export default function ProductsScreen() {
     (updated: PosProduct) => {
       updateProduct(updated);
       updateSelectedProduct(updated);
+      dialog.success({
+        title: 'Product Updated',
+        subtitle: `"${updated.name}" has been updated.`,
+        details: [
+          { label: 'Name', value: updated.name },
+          ...(updated.name_kh ? [{ label: 'Khmer Name', value: updated.name_kh }] : []),
+          { label: 'Price', value: formatPrice(updated.price) },
+          { label: 'Stock', value: String(updated.stock_quantity ?? 0) },
+        ],
+      });
     },
-    [updateProduct, updateSelectedProduct]
+    [dialog, updateProduct, updateSelectedProduct]
   );
   //end
-
 
   //delete
   const handleDelete = useCallback(
     (product: PosProduct) => {
-      const confirmDelete = async () => {
-        try {
+      dialog.confirm({
+        variant: 'danger',
+        icon: { ios: 'trash', android: 'delete', web: 'delete' },
+        title: 'Delete Product?',
+        subtitle: `Are you sure you want to delete "${product.name}"? This action cannot be undone.`,
+        cancelLabel: 'Cancel',
+        confirmLabel: 'Delete',
+        destructive: true,
+        onConfirm: async () => {
           await deletePosProduct(product.id);
           removeProduct(product.id);
           removeSelectedProduct(product.id);
-        } catch (err) {
-          Alert.alert('Error', err instanceof Error ? err.message : 'Failed to delete product');
-        }
-      };
-
-      if (Platform.OS === 'web') {
-        if (window.confirm(`Delete "${product.name}"?`)) void confirmDelete();
-        return;
-      }
-
-      Alert.alert('Delete Product', `Are you sure you want to delete "${product.name}"?`, [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => void confirmDelete() },
-      ]);
+          dialog.success({
+            title: 'Product Deleted',
+            subtitle: `"${product.name}" has been removed.`,
+          });
+        },
+      });
     },
-    [removeProduct, removeSelectedProduct]
+    [dialog, removeProduct, removeSelectedProduct]
   );
   //end
 

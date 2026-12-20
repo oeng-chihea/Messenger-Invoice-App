@@ -2,6 +2,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, StyleSheet, useColorScheme, View } from 'react-native';
 import { AuthProvider, useAuth } from '@/features/auth';
+import { DialogProvider } from '@/shared/context/DialogContext';
 import { useTheme } from '@/shared/hooks/use-theme';
 
 function RootNavigator() {
@@ -34,8 +35,10 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <AuthProvider>
-        <StatusBar style="auto" />
-        <RootNavigator />
+        <DialogProvider>
+          <StatusBar style="auto" />
+          <RootNavigator />
+        </DialogProvider>
       </AuthProvider>
     </ThemeProvider>
   );
