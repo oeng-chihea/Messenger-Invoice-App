@@ -22,6 +22,7 @@ export default function TabsLayout() {
         <Tabs.Screen name="combos" options={{ title: 'Combos' }} />
         <Tabs.Screen name="customers" options={{ title: 'Customers' }} />
         <Tabs.Screen name="cart" options={{ title: 'Cart' }} />
+        <Tabs.Screen name="front-store" options={{ title: 'Store' }} />
       </Tabs>
 
       <CreateProductSheet

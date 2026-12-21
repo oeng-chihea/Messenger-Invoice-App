@@ -8,5 +8,6 @@ export const ROUTES = {
     COMBOS: '/combos',
     CUSTOMERS: '/customers',
     CART: '/cart',
+    FRONT_STORE: '/front-store',
   },
 } as const;

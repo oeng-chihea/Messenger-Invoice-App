@@ -105,7 +105,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
     setErrorMessage(null);
     setCurrent({ ...options, id: nextId });
   }, []);
-
+  
   const success = useCallback(
     (options: Omit<DialogOptions, 'variant'>) => {
       show({ ...options, variant: 'success', confirmLabel: options.confirmLabel ?? 'Done' });
@@ -122,7 +122,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
         variant: 'danger',
       });
     },
-    [show]
+    [show]  
   );
 
   const confirm = useCallback(
@@ -233,7 +233,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
                 </View>
               </Animated.View>
 
-              <Text style={[styles.title, { color: theme.text }]}>{current.title}</Text>
+              <Text style={[styles.title, { color: theme. text }]}>{current.title}</Text>
               {current.subtitle ? (
                 <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
                   {current.subtitle}
@@ -352,7 +352,115 @@ export function useDialog(): DialogContextValue {
   return ctx;
 }
 
+export interface ConfirmDialogProps {
+  visible: boolean;
+  title: string;
+  message?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  confirmColor?: string;
+  loading?: boolean;
+  onCancel: () => void;
+  onConfirm: () => void | Promise<void>;
+}
+
+export function ConfirmDialog({
+  visible,
+  title,
+  message,
+  confirmLabel = 'Confirm',
+  cancelLabel = 'Cancel',
+  confirmColor,
+  loading = false,
+  onCancel,
+  onConfirm,
+}: ConfirmDialogProps) {
+  const theme = useTheme();
+  const backdropOpacity = useSharedValue(0);
+  const cardScale = useSharedValue(0.88);
+  const cardTranslateY = useSharedValue(14);
+
+  useEffect(() => {
+    if (!visible) return;
+    backdropOpacity.value = 0;
+    cardScale.value = 0.88;
+    cardTranslateY.value = 14;
+    backdropOpacity.value = withTiming(1, { duration: 160 });
+    cardScale.value = withSpring(1, { damping: 16, stiffness: 240 });
+    cardTranslateY.value = withSpring(0, { damping: 16, stiffness: 240 });
+  }, [visible, backdropOpacity, cardScale, cardTranslateY]);
+
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: backdropOpacity.value,
+  }));
+
+  const cardStyle = useAnimatedStyle(() => ({
+    opacity: backdropOpacity.value,
+    transform: [{ scale: cardScale.value }, { translateY: cardTranslateY.value }],
+  }));
+
+  if (!visible) return null;
+
+  const confirmBg = confirmColor ?? theme.text;
+  const confirmFg = confirmColor ? '#FFFFFF' : theme.background;
+
+  return (
+    <View style={[styles.confirmLayer, styles.overlay]}>
+      <Animated.View style={[styles.backdrop, backdropStyle]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={loading ? undefined : onCancel} />
+      </Animated.View>
+
+      <Animated.View style={[styles.card, { backgroundColor: theme.background }, cardStyle]}>
+        <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
+        {message ? (
+          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>{message}</Text>
+        ) : null}
+
+        <View style={styles.actionsRow}>
+          <Pressable
+            onPress={onCancel}
+            disabled={loading}
+            accessibilityRole="button"
+            accessibilityLabel={cancelLabel}
+            style={({ pressed }) => [
+              styles.actionBtn,
+              {
+                backgroundColor: theme.backgroundElement,
+                opacity: loading ? 0.5 : pressed ? 0.8 : 1,
+              },
+            ]}>
+            <Text style={[styles.actionBtnText, { color: theme.text }]}>{cancelLabel}</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => void onConfirm()}
+            disabled={loading}
+            accessibilityRole="button"
+            accessibilityLabel={confirmLabel}
+            style={({ pressed }) => [
+              styles.actionBtn,
+              {
+                backgroundColor: confirmBg,
+                opacity: loading ? 0.75 : pressed ? 0.85 : 1,
+              },
+            ]}>
+            {loading ? (
+              <ActivityIndicator size="small" color={confirmFg} />
+            ) : (
+              <Text style={[styles.actionBtnText, { color: confirmFg }]}>{confirmLabel}</Text>
+            )}
+          </Pressable>
+        </View>
+      </Animated.View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  confirmLayer: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 50,
+  },
   overlay: {
     flex: 1,
     alignItems: 'center',

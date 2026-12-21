@@ -38,6 +38,10 @@ const TAB_ICONS: Record<string, TabIconConfig> = {
     active: { ios: 'cart.fill', android: 'shopping_cart', web: 'shopping_cart' },
     inactive: { ios: 'cart', android: 'shopping_cart', web: 'shopping_cart' },
   },
+  'front-store': {
+    active: { ios: 'storefront.fill', android: 'storefront', web: 'storefront' },
+    inactive: { ios: 'storefront', android: 'storefront', web: 'storefront' },
+  },
 };
 
 
